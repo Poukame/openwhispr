@@ -5873,6 +5873,15 @@
         "description": "No se pudo registrar el atajo seleccionado. Elige otro en la configuración."
       },
       "addedToDict": "{{words}} añadido a tu diccionario",
+      "autoLearnUnreadable": {
+        "title": "El aprendizaje automático no ve tus correcciones",
+        "accessibilityOff": "La accesibilidad está desactivada en este escritorio, así que las aplicaciones no comparten su texto. Actívala y reinicia la aplicación en la que dictas.",
+        "noField": "OpenWhispr no pudo leer el campo de texto de esta aplicación, así que las correcciones que hagas ahí no se añaden a tu diccionario.",
+        "turnOn": "Activar",
+        "turnedOn": "La accesibilidad está activada. Reinicia la aplicación en la que dictas.",
+        "turnOnFailed": "No se pudo activar la accesibilidad.",
+        "dontShowAgain": "No volver a mostrar"
+      },
       "undo": "Deshacer",
       "accessibilityMissing": {
         "title": "Se requieren permisos de accesibilidad",

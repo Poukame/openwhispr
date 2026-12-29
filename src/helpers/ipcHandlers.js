@@ -2278,6 +2278,8 @@ class IPCHandlers {
     if (this.textEditMonitor && this._textEditHandler) {
       this.textEditMonitor.removeListener("text-edited", this._textEditHandler);
       this._textEditHandler = null;
+      this.textEditMonitor.removeListener("target-unreadable", this._textUnreadableHandler);
+      this._textUnreadableHandler = null;
     }
   }
 
@@ -2453,6 +2455,16 @@ class IPCHandlers {
     };
 
     this.textEditMonitor.on("text-edited", this._textEditHandler);
+
+    // Once per launch and reason: every dictation into the same app would repeat it.
+    const noticed = new Set();
+    this._textUnreadableHandler = ({ reason }) => {
+      if (!this._autoLearnEnabled || noticed.has(reason)) return;
+      noticed.add(reason);
+      this.windowManager.showDictationPanel({ reposition: true, useLastTarget: true });
+      broadcastToWindows("auto-learn-unreadable", { reason });
+    };
+    this.textEditMonitor.on("target-unreadable", this._textUnreadableHandler);
   }
 
   _processCorrections() {
@@ -4349,6 +4361,10 @@ class IPCHandlers {
       broadcastToWindows("snippets-updated", snippets);
       return { success: true };
     });
+
+    ipcMain.handle("enable-desktop-accessibility", async () => ({
+      success: (await this.textEditMonitor?.enableAccessibility()) === true,
+    }));
 
     ipcMain.handle("undo-learned-corrections", async (_event, words) => {
       try {

@@ -16,6 +16,10 @@
  *   NO_ELEMENT            - Could not get focused element (with --probe-editable,
  *                           also a missing or invalid pid, or no accessible app for it)
  *   NO_VALUE              - Focused element has no text value
+ *   UNSUPPORTED           - Focus is in a terminal or a password field, which are never read
+ *   ACCESSIBILITY_OFF     - No field found and the desktop's accessibility is turned off,
+ *                           so apps started meanwhile expose nothing
+ *   ACCESSIBILITY_ON      - Accessibility was turned on (--enable-accessibility)
  *
  * Input (stdin):
  *   First line: original pasted text (informational)
@@ -46,8 +50,16 @@
  * peer that stops answering (#1944) would hold the probe past the caller's
  * 1.6s kill. linux-fast-paste bounds its calls the same way. */
 #define PROBE_ATSPI_CALL_TIMEOUT_MS 500
+/* Chromium builds its page's tree a moment after wake_active_windows(). */
+#define WAKE_ATTEMPTS 8
+#define WAKE_WAIT_MS 400
+#define MAX_WAKE_NODES 200
+#define MAX_WAKE_DEPTH 10
+#define A11Y_STATUS_TIMEOUT_MS 1000
 
 static volatile sig_atomic_t running = 1;
+/* The focus is in a terminal or a password field: nothing to retry or report. */
+static int focus_unsupported;
 static const char BASE64_TABLE[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 static void signal_handler(int sig) {
@@ -107,11 +119,14 @@ static void print_text_output(const char *name, const char *value) {
  * window. Only monitor writable text. The paste probe must still inspect the
  * first focus itself, including a non-editable one. */
 static int is_monitor_target(AtspiAccessible *node, AtspiStateSet *states) {
+    AtspiRole role = atspi_accessible_get_role(node, NULL);
+    if (role == ATSPI_ROLE_PASSWORD_TEXT || role == ATSPI_ROLE_TERMINAL) {
+        focus_unsupported = 1;
+        return 0;
+    }
+    if (role == ATSPI_ROLE_INVALID) return 0;
     if (!atspi_state_set_contains(states, ATSPI_STATE_EDITABLE) ||
         atspi_state_set_contains(states, ATSPI_STATE_READ_ONLY)) return 0;
-    AtspiRole role = atspi_accessible_get_role(node, NULL);
-    if (role == ATSPI_ROLE_INVALID || role == ATSPI_ROLE_PASSWORD_TEXT ||
-        role == ATSPI_ROLE_TERMINAL) return 0;
     AtspiText *text = atspi_accessible_get_text_iface(node);
     if (!text) return 0;
     g_object_unref(text);
@@ -201,6 +216,111 @@ static AtspiAccessible *find_focused_in_active_window(AtspiAccessible *desktop, 
         g_object_unref(app);
     }
     return NULL;
+}
+
+static void request_attributes(AtspiAccessible *node, int depth, int *budget) {
+    if (*budget <= 0) return;
+    (*budget)--;
+    GHashTable *attributes = atspi_accessible_get_attributes(node, NULL);
+    if (attributes) g_hash_table_unref(attributes);
+    if (depth >= MAX_WAKE_DEPTH) return;
+    int count = atspi_accessible_get_child_count(node, NULL);
+    for (int i = 0; i < count && *budget > 0; i++) {
+        AtspiAccessible *child = atspi_accessible_get_child_at_index(node, i, NULL);
+        if (!child) continue;
+        request_attributes(child, depth + 1, budget);
+        g_object_unref(child);
+    }
+}
+
+/* Chromium and Electron expose only their window until an assistive client asks
+ * for more than names and states: the page's tree is built once a node's
+ * attributes are read. */
+static void wake_active_windows(AtspiAccessible *desktop) {
+    int budget = MAX_WAKE_NODES;
+    int app_count = atspi_accessible_get_child_count(desktop, NULL);
+    for (int i = 0; i < app_count; i++) {
+        AtspiAccessible *app = atspi_accessible_get_child_at_index(desktop, i, NULL);
+        if (!app) continue;
+        int window_count = atspi_accessible_get_child_count(app, NULL);
+        for (int j = 0; j < window_count; j++) {
+            AtspiAccessible *win = atspi_accessible_get_child_at_index(app, j, NULL);
+            if (!win) continue;
+            AtspiStateSet *states = atspi_accessible_get_state_set(win);
+            if (states && atspi_state_set_contains(states, ATSPI_STATE_ACTIVE)) {
+                request_attributes(win, 0, &budget);
+            }
+            if (states) g_object_unref(states);
+            g_object_unref(win);
+        }
+        g_object_unref(app);
+    }
+}
+
+static DBusMessage *a11y_status_call(const char *method) {
+    return dbus_message_new_method_call("org.a11y.Bus", "/org/a11y/bus",
+                                        "org.freedesktop.DBus.Properties", method);
+}
+
+/* org.a11y.Status IsEnabled on the session bus: 1, 0, or -1 when unknown. Apps
+ * such as Chromium read it when they start, and never join the accessibility bus
+ * if it was off then. */
+static int read_accessibility_enabled(void) {
+    DBusConnection *bus = dbus_bus_get(DBUS_BUS_SESSION, NULL);
+    if (!bus) return -1;
+    dbus_connection_set_exit_on_disconnect(bus, FALSE);
+    int enabled = -1;
+    const char *iface = "org.a11y.Status";
+    const char *property = "IsEnabled";
+    DBusMessage *call = a11y_status_call("Get");
+    if (call && dbus_message_append_args(call, DBUS_TYPE_STRING, &iface, DBUS_TYPE_STRING,
+                                         &property, DBUS_TYPE_INVALID)) {
+        DBusMessage *reply = dbus_connection_send_with_reply_and_block(
+            bus, call, A11Y_STATUS_TIMEOUT_MS, NULL);
+        DBusMessageIter iter, value;
+        if (reply && dbus_message_iter_init(reply, &iter) &&
+            dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_VARIANT) {
+            dbus_message_iter_recurse(&iter, &value);
+            if (dbus_message_iter_get_arg_type(&value) == DBUS_TYPE_BOOLEAN) {
+                dbus_bool_t on = FALSE;
+                dbus_message_iter_get_basic(&value, &on);
+                enabled = on ? 1 : 0;
+            }
+        }
+        if (reply) dbus_message_unref(reply);
+    }
+    if (call) dbus_message_unref(call);
+    dbus_connection_unref(bus);
+    return enabled;
+}
+
+/* Only on the user's request: at-spi2-core saves it as a desktop setting. */
+static int enable_accessibility(void) {
+    DBusConnection *bus = dbus_bus_get(DBUS_BUS_SESSION, NULL);
+    if (!bus) return 0;
+    dbus_connection_set_exit_on_disconnect(bus, FALSE);
+    int ok = 0;
+    const char *iface = "org.a11y.Status";
+    const char *property = "IsEnabled";
+    dbus_bool_t on = TRUE;
+    DBusMessage *call = a11y_status_call("Set");
+    DBusMessageIter iter, value;
+    if (call) {
+        dbus_message_iter_init_append(call, &iter);
+        if (dbus_message_iter_append_basic(&iter, DBUS_TYPE_STRING, &iface) &&
+            dbus_message_iter_append_basic(&iter, DBUS_TYPE_STRING, &property) &&
+            dbus_message_iter_open_container(&iter, DBUS_TYPE_VARIANT, "b", &value) &&
+            dbus_message_iter_append_basic(&value, DBUS_TYPE_BOOLEAN, &on) &&
+            dbus_message_iter_close_container(&iter, &value)) {
+            DBusMessage *reply = dbus_connection_send_with_reply_and_block(
+                bus, call, A11Y_STATUS_TIMEOUT_MS, NULL);
+            ok = reply != NULL;
+            if (reply) dbus_message_unref(reply);
+        }
+        dbus_message_unref(call);
+    }
+    dbus_connection_unref(bus);
+    return ok && read_accessibility_enabled() == 1;
 }
 
 /* U+FFFC OBJECT REPLACEMENT CHARACTER, in UTF-8. */
@@ -340,6 +460,12 @@ DBusConnection *dbus_connection_open_private(const char *address, DBusError *err
 }
 
 int main(int argc, char **argv) {
+    if (argc >= 2 && strcmp(argv[1], "--enable-accessibility") == 0) {
+        int enabled = enable_accessibility();
+        printf(enabled ? "ACCESSIBILITY_ON\n" : "ACCESSIBILITY_OFF\n");
+        fflush(stdout);
+        return enabled ? 0 : 1;
+    }
     int probe_editable = argc >= 2 && strcmp(argv[1], "--probe-editable") == 0;
     /* The probe never reads `running`, so it keeps the default action and the
      * caller's kill at its give-up stops a slow walk. */
@@ -386,6 +512,8 @@ int main(int argc, char **argv) {
     }
 
     int saw_active = 0;
+    int woken = 0;
+    focus_unsupported = 0;
     AtspiAccessible *focused = find_focused_in_active_window(desktop, target_pid, &saw_active);
     if (!focused && !probe_editable && !saw_active) {
         /* Some desktops do not expose ACTIVE at all. */
@@ -410,10 +538,23 @@ int main(int argc, char **argv) {
         }
     }
 
+    for (int attempt = 0; !probe_editable && saw_active && !focused && !focus_unsupported &&
+                          running && attempt < WAKE_ATTEMPTS; attempt++) {
+        wake_active_windows(desktop);
+        usleep(WAKE_WAIT_MS * 1000);
+        focused = find_focused_in_active_window(desktop, 0, &saw_active);
+        woken = focused != NULL;
+    }
+
     g_object_unref(desktop);
 
     if (!focused) {
-        printf("NO_ELEMENT\n");
+        const char *status = "NO_ELEMENT";
+        if (!probe_editable) {
+            if (focus_unsupported) status = "UNSUPPORTED";
+            else if (read_accessibility_enabled() == 0) status = "ACCESSIBILITY_OFF";
+        }
+        printf("%s\n", status);
         fflush(stdout);
         return 1;
     }
@@ -560,6 +701,9 @@ int main(int argc, char **argv) {
     }
 
     print_text_output("INITIAL_VALUE", last_value);
+    /* The user may have corrected the text while the app woke up. The caller
+     * compares it with the pasted text, so an untouched field reports nothing. */
+    if (woken) print_text_output("CHANGED", last_value);
 
     /* Poll for changes */
     struct timespec start;

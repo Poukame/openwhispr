@@ -6197,6 +6197,15 @@
         "description": "Le raccourci sélectionné n’a pas pu être enregistré. Veuillez en choisir un autre dans les paramètres."
       },
       "addedToDict": "{{words}} ajouté à votre dictionnaire",
+      "autoLearnUnreadable": {
+        "title": "L'apprentissage automatique ne voit pas vos corrections",
+        "accessibilityOff": "L'accessibilité est désactivée sur ce bureau : les applications ne partagent donc pas leur texte. Activez-la, puis redémarrez l'application dans laquelle vous dictez.",
+        "noField": "OpenWhispr n'a pas pu lire le champ de texte de cette application : les corrections que vous y faites ne sont pas ajoutées à votre dictionnaire.",
+        "turnOn": "Activer",
+        "turnedOn": "L'accessibilité est activée. Redémarrez l'application dans laquelle vous dictez.",
+        "turnOnFailed": "Impossible d'activer l'accessibilité.",
+        "dontShowAgain": "Ne plus afficher"
+      },
       "undo": "Annuler",
       "accessibilityMissing": {
         "title": "Autorisations d'accessibilité requises",

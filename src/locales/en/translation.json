@@ -6167,6 +6167,15 @@
         "description": "The selected shortcut could not be registered. Please choose a different one in settings."
       },
       "addedToDict": "Added {{words}} to your dictionary",
+      "autoLearnUnreadable": {
+        "title": "Auto-learn can't see your corrections",
+        "accessibilityOff": "Accessibility is off on this desktop, so apps don't share their text. Turn it on, then restart the app you dictate into.",
+        "noField": "OpenWhispr couldn't read the text field in this app, so corrections made there aren't added to your dictionary.",
+        "turnOn": "Turn on",
+        "turnedOn": "Accessibility is on. Restart the app you dictate into.",
+        "turnOnFailed": "Accessibility couldn't be turned on.",
+        "dontShowAgain": "Don't show again"
+      },
       "undo": "Undo",
       "accessibilityMissing": {
         "title": "Accessibility permissions required",

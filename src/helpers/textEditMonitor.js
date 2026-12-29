@@ -21,6 +21,12 @@ const TARGET_CAPTURE_FRESHNESS_MS = 250;
 // discarded, so a tighter timeout means the app below is never learned and
 // every read pays the full ladder.
 const SELECTED_TEXT_TIMEOUT_MS = 2000;
+// Linux monitor verdicts the user can act on. UNSUPPORTED (a terminal or a
+// password field) and NO_VALUE stay silent: there is nothing to learn there.
+const LINUX_UNREADABLE_REASONS = {
+  ACCESSIBILITY_OFF: "accessibility-off",
+  NO_ELEMENT: "no-field",
+};
 // `--app-context` output keys and the context field each one fills.
 const APP_CONTEXT_FIELDS = {
   APP_NAME: "appName",
@@ -656,6 +662,27 @@ class TextEditMonitor extends EventEmitter {
     this.timeout = setTimeout(() => this.stopMonitoring(), timeoutMs);
   }
 
+  /**
+   * Linux: turns the desktop's accessibility on, at the user's request. Apps
+   * read it when they start, so those already running need a restart.
+   */
+  async enableAccessibility() {
+    if (this.platform !== "linux") return false;
+    const command = this._findFile("linux-text-monitor");
+    if (!command) return false;
+    return new Promise((resolve) => {
+      execFile(command, ["--enable-accessibility"], { timeout: 5000 }, (error, stdout) => {
+        const enabled = !error && String(stdout).trim() === "ACCESSIBILITY_ON";
+        if (!enabled) {
+          debugLogger.debug("[TextEditMonitor] Could not enable accessibility", {
+            error: error?.message,
+          });
+        }
+        resolve(enabled);
+      });
+    });
+  }
+
   stopMonitoring() {
     if (this.timeout) {
       clearTimeout(this.timeout);
@@ -728,9 +755,14 @@ class TextEditMonitor extends EventEmitter {
       return;
     }
 
-    if (line === "NO_ELEMENT" || line === "NO_VALUE") {
+    if (LINUX_UNREADABLE_REASONS[line] || line === "NO_VALUE" || line === "UNSUPPORTED") {
       debugLogger.debug("[TextEditMonitor] No target element", { status: line });
+      const reason = LINUX_UNREADABLE_REASONS[line];
+      const wasMonitoring = this.currentOriginalText !== null;
       this.stopMonitoring();
+      if (reason && wasMonitoring && this.platform === "linux") {
+        this.emit("target-unreadable", { reason });
+      }
     }
   }
 

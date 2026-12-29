@@ -26,6 +26,16 @@ export function dismissPastePermissionNotice(): void {
   window.localStorage.setItem(PASTE_PERMISSION_NOTICE_DISMISSED_KEY, "true");
 }
 
+const AUTO_LEARN_NOTICE_DISMISSED_KEY = "autoLearnUnreadableNoticeDismissed";
+
+export function isAutoLearnNoticeDismissed(): boolean {
+  return window.localStorage.getItem(AUTO_LEARN_NOTICE_DISMISSED_KEY) === "true";
+}
+
+export function dismissAutoLearnNotice(): void {
+  window.localStorage.setItem(AUTO_LEARN_NOTICE_DISMISSED_KEY, "true");
+}
+
 export function markAccessibilitySkipped(): void {
   if (typeof window === "undefined") return;
   try {

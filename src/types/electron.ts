@@ -2584,6 +2584,10 @@ declare global {
       ) => Promise<AgentSkillRemoveResult>;
       setAutoLearnEnabled?: (enabled: boolean) => void;
       onCorrectionsLearned?: (callback: (words: string[]) => void) => () => void;
+      onAutoLearnUnreadable?: (
+        callback: (data: { reason: "accessibility-off" | "no-field" }) => void
+      ) => () => void;
+      enableDesktopAccessibility?: () => Promise<{ success: boolean }>;
       undoLearnedCorrections?: (words: string[]) => Promise<{ success: boolean }>;
 
       // Note operations

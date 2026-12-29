@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { TFunction } from "i18next";
 import type { ToastContextType } from "../components/ui/useToast";
+import { dismissAutoLearnNotice, isAutoLearnNoticeDismissed } from "../utils/permissions";
 
 /**
  * Surfaces main-process notifications (hotkey fallback/failure, a blocked
@@ -123,7 +124,45 @@ export function useMainProcessNotifications({
       }
     });
 
+    const unsubscribeUnreadable = window.electronAPI?.onAutoLearnUnreadable?.(({ reason }) => {
+      if (isAutoLearnNoticeDismissed()) return;
+      const accessibilityOff = reason === "accessibility-off";
+      let toastId: string;
+      const turnOn = {
+        label: t("app.toasts.autoLearnUnreadable.turnOn"),
+        dismissOnClick: false,
+        onClick: async () => {
+          const result = await window.electronAPI
+            ?.enableDesktopAccessibility?.()
+            .catch(() => ({ success: false }));
+          dismiss(toastId);
+          toast({
+            title: result?.success
+              ? t("app.toasts.autoLearnUnreadable.turnedOn")
+              : t("app.toasts.autoLearnUnreadable.turnOnFailed"),
+            variant: result?.success ? "success" : "destructive",
+            duration: 10000,
+          });
+        },
+      };
+      toastId = toast({
+        title: t("app.toasts.autoLearnUnreadable.title"),
+        description: accessibilityOff
+          ? t("app.toasts.autoLearnUnreadable.accessibilityOff")
+          : t("app.toasts.autoLearnUnreadable.noField"),
+        duration: 12000,
+        actions: [
+          ...(accessibilityOff ? [turnOn] : []),
+          {
+            label: t("app.toasts.autoLearnUnreadable.dontShowAgain"),
+            onClick: dismissAutoLearnNotice,
+          },
+        ],
+      });
+    });
+
     return () => {
+      unsubscribeUnreadable?.();
       unsubscribeFallback?.();
       unsubscribeFailed?.();
       unsubscribeLinuxRefusals?.();

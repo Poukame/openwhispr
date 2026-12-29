@@ -5821,6 +5821,15 @@
         "description": "Non è stato possibile registrare la scorciatoia selezionata. Scegline un’altra nelle impostazioni."
       },
       "addedToDict": "{{words}} aggiunto al tuo dizionario",
+      "autoLearnUnreadable": {
+        "title": "L'apprendimento automatico non vede le tue correzioni",
+        "accessibilityOff": "L'accessibilità è disattivata su questo desktop, quindi le app non condividono il loro testo. Attivala, poi riavvia l'app in cui detti.",
+        "noField": "OpenWhispr non è riuscito a leggere il campo di testo di questa app, quindi le correzioni fatte lì non vengono aggiunte al dizionario.",
+        "turnOn": "Attiva",
+        "turnedOn": "L'accessibilità è attiva. Riavvia l'app in cui detti.",
+        "turnOnFailed": "Impossibile attivare l'accessibilità.",
+        "dontShowAgain": "Non mostrare più"
+      },
       "undo": "Annulla",
       "accessibilityMissing": {
         "title": "Autorizzazioni di accessibilità richieste",

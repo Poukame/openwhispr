@@ -5797,6 +5797,15 @@
         "description": "无法注册所选快捷键。请在设置中选择其他快捷键。"
       },
       "addedToDict": "已将 {{words}} 添加到你的词典",
+      "autoLearnUnreadable": {
+        "title": "自动学习无法读取您的更正",
+        "accessibilityOff": "此桌面的辅助功能已关闭，因此应用不会共享其文本。请将其开启，然后重启您用于听写的应用。",
+        "noField": "OpenWhispr 无法读取此应用的文本框，因此在其中所做的更正不会添加到词典。",
+        "turnOn": "开启",
+        "turnedOn": "辅助功能已开启。请重启您用于听写的应用。",
+        "turnOnFailed": "无法开启辅助功能。",
+        "dontShowAgain": "不再显示"
+      },
       "undo": "撤消",
       "accessibilityMissing": {
         "title": "需要辅助功能权限",

@@ -59,3 +59,32 @@ test("the same correction appearing twice is only learned once", () => {
   const sinead = result.filter((w) => w.toLowerCase() === "sinead");
   assert.ok(sinead.length <= 1);
 });
+
+test("neighbouring words corrected together are each learned", () => {
+  assert.deepEqual(
+    extractCorrections(
+      "bonjour je suis Gilaume Terret et je code",
+      "bonjour je suis Guillaume Théret et je code",
+      []
+    ),
+    ["Guillaume", "Théret"]
+  );
+});
+
+test("one word corrected into two still learns only the word that matches it", () => {
+  assert.deepEqual(
+    extractCorrections("I use openwisper every day", "I use Open Whispr every day", []),
+    ["Open"]
+  );
+});
+
+test("a neighbouring rewrite is not learned beside a correction", () => {
+  assert.deepEqual(
+    extractCorrections(
+      "I met Shunade yesterday at the office",
+      "I met Sinead recently at the office",
+      []
+    ),
+    ["Sinead"]
+  );
+});

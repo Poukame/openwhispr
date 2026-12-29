@@ -126,14 +126,21 @@ function findSubstitutions(origWords, editedWords) {
     }
   }
 
-  // Consecutive [origWord, null] + [null, editedWord] = substitution
+  // Words removed and added between two unchanged words. As many of each means
+  // they were corrected one for one ("Gilaume Terret" -> "Guillaume Théret");
+  // otherwise only the words that meet are paired.
   const subs = [];
-  for (let k = 0; k < aligned.length - 1; k++) {
-    const [origW, editW] = aligned[k];
-    const [nextOrigW, nextEditW] = aligned[k + 1];
-
-    if (origW !== null && editW === null && nextOrigW === null && nextEditW !== null) {
-      subs.push([origW, nextEditW]);
+  for (let k = 0; k < aligned.length;) {
+    const removed = [];
+    const added = [];
+    while (k < aligned.length && aligned[k][1] === null) removed.push(aligned[k++][0]);
+    while (k < aligned.length && aligned[k][0] === null) added.push(aligned[k++][1]);
+    if (removed.length === 0 && added.length === 0) {
+      k++;
+    } else if (removed.length === added.length) {
+      removed.forEach((word, index) => subs.push([word, added[index]]));
+    } else if (removed.length > 0 && added.length > 0) {
+      subs.push([removed[removed.length - 1], added[0]]);
     }
   }
 

@@ -345,6 +345,11 @@ const fullElectronApi = {
     "corrections-learned",
     (callback) => (_event, words) => callback(words)
   ),
+  onAutoLearnUnreadable: registerListener(
+    "auto-learn-unreadable",
+    (callback) => (_event, data) => callback(data)
+  ),
+  enableDesktopAccessibility: () => ipcRenderer.invoke("enable-desktop-accessibility"),
   undoLearnedCorrections: (words) => ipcRenderer.invoke("undo-learned-corrections", words),
 
   // Note functions

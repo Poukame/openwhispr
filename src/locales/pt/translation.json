@@ -5827,6 +5827,15 @@
         "description": "Não foi possível registrar o atalho selecionado. Escolha outro nas configurações."
       },
       "addedToDict": "{{words}} adicionado ao seu dicionário",
+      "autoLearnUnreadable": {
+        "title": "O aprendizado automático não vê suas correções",
+        "accessibilityOff": "A acessibilidade está desativada neste ambiente, então os aplicativos não compartilham o texto. Ative-a e reinicie o aplicativo em que você dita.",
+        "noField": "O OpenWhispr não conseguiu ler o campo de texto deste aplicativo, então as correções feitas nele não são adicionadas ao seu dicionário.",
+        "turnOn": "Ativar",
+        "turnedOn": "A acessibilidade está ativada. Reinicie o aplicativo em que você dita.",
+        "turnOnFailed": "Não foi possível ativar a acessibilidade.",
+        "dontShowAgain": "Não mostrar novamente"
+      },
       "undo": "Desfazer",
       "accessibilityMissing": {
         "title": "Permissões de acessibilidade necessárias",

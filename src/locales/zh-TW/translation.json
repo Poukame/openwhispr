@@ -5797,6 +5797,15 @@
         "description": "無法註冊所選快捷鍵。請在設定中選擇其他快捷鍵。"
       },
       "addedToDict": "已將 {{words}} 加入到你的詞典",
+      "autoLearnUnreadable": {
+        "title": "自動學習無法讀取您的更正",
+        "accessibilityOff": "此桌面的無障礙功能已關閉，因此應用程式不會分享其文字。請將其開啟，然後重新啟動您用於聽寫的應用程式。",
+        "noField": "OpenWhispr 無法讀取此應用程式的文字欄位，因此在其中所做的更正不會加入字典。",
+        "turnOn": "開啟",
+        "turnedOn": "無障礙功能已開啟。請重新啟動您用於聽寫的應用程式。",
+        "turnOnFailed": "無法開啟無障礙功能。",
+        "dontShowAgain": "不再顯示"
+      },
       "undo": "復原",
       "accessibilityMissing": {
         "title": "需要輔助使用權限",

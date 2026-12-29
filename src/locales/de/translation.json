@@ -6167,6 +6167,15 @@
         "description": "Das ausgewählte Tastenkürzel konnte nicht registriert werden. Bitte wähle ein anderes in den Einstellungen."
       },
       "addedToDict": "{{words}} zu deinem Wörterbuch hinzugefügt",
+      "autoLearnUnreadable": {
+        "title": "Automatisches Lernen sieht deine Korrekturen nicht",
+        "accessibilityOff": "Die Barrierefreiheit ist auf diesem Desktop deaktiviert, daher geben Apps ihren Text nicht weiter. Aktiviere sie und starte dann die App neu, in die du diktierst.",
+        "noField": "OpenWhispr konnte das Textfeld dieser App nicht lesen. Korrekturen dort werden nicht in dein Wörterbuch aufgenommen.",
+        "turnOn": "Aktivieren",
+        "turnedOn": "Die Barrierefreiheit ist aktiviert. Starte die App neu, in die du diktierst.",
+        "turnOnFailed": "Die Barrierefreiheit konnte nicht aktiviert werden.",
+        "dontShowAgain": "Nicht mehr anzeigen"
+      },
       "undo": "Rückgängig",
       "accessibilityMissing": {
         "title": "Bedienungshilfen-Berechtigungen erforderlich",

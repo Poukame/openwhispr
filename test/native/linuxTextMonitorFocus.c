@@ -87,7 +87,22 @@ static AtspiAccessible *fixture_link_object(AtspiHyperlink *link, gint index, GE
   return (AtspiAccessible *)g_object_ref(link);
 }
 
+/* Like Chromium, a window can add its page once a node's attributes are read. */
+static GObject *sleeping_window;
+static GObject *sleeping_page;
+static GHashTable *fixture_attributes(AtspiAccessible *object, GError **error) {
+  if (sleeping_window && G_OBJECT(object) == sleeping_window) {
+    node_add(sleeping_window, g_object_ref(sleeping_page));
+    sleeping_window = NULL;
+  }
+  return NULL;
+}
+/* Kept off the real session bus. */
+static DBusConnection *fixture_bus_get(DBusBusType type, DBusError *error) { return NULL; }
+
 static int fixture_poll(useconds_t delay);
+#define dbus_bus_get fixture_bus_get
+#define atspi_accessible_get_attributes fixture_attributes
 #define usleep fixture_poll
 #define main text_monitor_main
 #define atspi_init fixture_atspi_init
@@ -238,9 +253,18 @@ int main(void) {
   valid &= expect("ignore a chat update", "INITIAL_VALUE:hola Sinead");
 
   g_object_set_data(composer, "role", GINT_TO_POINTER(ATSPI_ROLE_PASSWORD_TEXT));
-  valid &= expect("password field", "NO_ELEMENT");
+  valid &= expect("password field", "UNSUPPORTED");
   g_object_set_data(composer, "role", GINT_TO_POINTER(ATSPI_ROLE_TERMINAL));
-  valid &= expect("terminal", "NO_ELEMENT");
+  valid &= expect("terminal", "UNSUPPORTED");
+
+  /* A Chromium window that exposes nothing until it is woken. */
+  g_object_set_data(composer, "role", GINT_TO_POINTER(ATSPI_ROLE_ENTRY));
+  g_ptr_array_remove(children, composer);
+  sleeping_window = editor_window;
+  sleeping_page = composer;
+  edit_target = composer;
+  edit_value = "hola Sinead";
+  valid &= expect("page exposed after a wake", "INITIAL_VALUE:hola Sinead\nCHANGED:hola Sinead");
 
   g_object_unref(second);
   g_object_unref(composer);
